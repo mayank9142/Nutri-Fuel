@@ -1,12 +1,13 @@
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Home, UtensilsCrossed, ShoppingCart, BarChart3, Settings } from "lucide-react";
+import { Home, UtensilsCrossed, ShoppingCart, BarChart3, Bot } from "lucide-react";
 import { ReactNode } from "react";
 
 const navItems = [
   { path: "/meal-plan", label: "Meals", icon: UtensilsCrossed },
   { path: "/grocery-list", label: "Grocery", icon: ShoppingCart },
   { path: "/dashboard", label: "Progress", icon: BarChart3 },
+  { path: "/ai-coach", label: "Coach", icon: Bot },
 ];
 
 export default function Layout({ children }: { children: ReactNode }) {

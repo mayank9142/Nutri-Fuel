@@ -1,4 +1,5 @@
-import { Meal, MealPreference, MealType, DayPlan, WeeklyPlan, UserProfile, Ingredient } from "./types";
+import { Meal, MealPreference, MealType, DayPlan, WeeklyPlan, UserProfile, Ingredient, Allergy } from "./types";
+import { getWorkoutForDay } from "./workoutData";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -289,9 +290,51 @@ const allMeals: Record<MealType, Meal[]> = {
 // ---------- Helpers ----------
 
 function filterByPreference(meals: Meal[], pref: MealPreference): Meal[] {
-  if (pref === "non_veg") return meals; // non-veg eats everything
+  if (pref === "non_veg") return meals;
   if (pref === "egg") return meals.filter(m => m.preference === "veg" || m.preference === "egg");
   return meals.filter(m => m.preference === "veg");
+}
+
+function filterByAllergies(meals: Meal[], allergies: Allergy[]): Meal[] {
+  if (!allergies || allergies.length === 0) return meals;
+  return meals.filter(meal => {
+    const allergens = meal.allergens || detectAllergens(meal);
+    return !allergens.some(a => allergies.includes(a));
+  });
+}
+
+function detectAllergens(meal: Meal): Allergy[] {
+  const allergens: Allergy[] = [];
+  const ingNames = meal.ingredients.map(i => i.name.toLowerCase()).join(" ");
+  const mealName = meal.name.toLowerCase();
+  const combined = ingNames + " " + mealName;
+
+  if (/milk|cream|yogurt|cheese|butter|paneer|curd|ghee|dairy/.test(combined)) allergens.push("lactose");
+  if (/bread|wheat|flour|noodle|pasta|tortilla|chapati|roti|paratha|granola|cracker/.test(combined)) allergens.push("gluten");
+  if (/almond|walnut|cashew|peanut|nut|pistachio/.test(combined)) allergens.push("nut");
+  if (/fish|salmon|shrimp|prawn|seafood|tuna|crab/.test(combined)) allergens.push("seafood");
+  if (/\begg\b/.test(combined)) allergens.push("egg");
+
+  return allergens;
+}
+
+function filterByDietMode(meals: Meal[], dietMode: string): Meal[] {
+  if (dietMode === "high_protein") {
+    return meals.sort((a, b) => b.protein - a.protein);
+  }
+  if (dietMode === "keto") {
+    return meals.filter(m => m.carbs < 30).length > 0
+      ? meals.filter(m => m.carbs < 30)
+      : meals.sort((a, b) => a.carbs - b.carbs).slice(0, Math.max(2, Math.ceil(meals.length / 2)));
+  }
+  return meals;
+}
+
+function applyAllFilters(meals: Meal[], profile: UserProfile): Meal[] {
+  let filtered = filterByPreference(meals, profile.mealPreference);
+  filtered = filterByAllergies(filtered, profile.allergies || []);
+  filtered = filterByDietMode(filtered, profile.dietMode || "balanced");
+  return filtered.length > 0 ? filtered : filterByPreference(meals, profile.mealPreference);
 }
 
 function pickRandom<T>(arr: T[]): T {
@@ -323,12 +366,11 @@ function calcTargetCalories(profile: UserProfile): number {
 
 // ---------- Generators ----------
 
-function generateDayPlan(day: string, profile: UserProfile, usedIds: Set<string>): DayPlan {
-  const pref = profile.mealPreference;
-
+function generateDayPlan(day: string, profile: UserProfile, usedIds: Set<string>, dayIndex: number): DayPlan {
   const pick = (type: MealType): Meal => {
-    const available = filterByPreference(allMeals[type], pref).filter(m => !usedIds.has(m.id));
-    const pool = available.length > 0 ? available : filterByPreference(allMeals[type], pref);
+    const filtered = applyAllFilters(allMeals[type], profile);
+    const available = filtered.filter(m => !usedIds.has(m.id));
+    const pool = available.length > 0 ? available : filtered;
     const meal = pickRandom(pool);
     const uniqueMeal = { ...meal, id: `${meal.id}-${day}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` };
     usedIds.add(meal.id);
@@ -336,6 +378,7 @@ function generateDayPlan(day: string, profile: UserProfile, usedIds: Set<string>
   };
 
   const meals = [pick("breakfast"), pick("lunch"), pick("dinner"), pick("snack")];
+  const workout = getWorkoutForDay(profile.fitnessGoal, dayIndex);
 
   return {
     day,
@@ -346,12 +389,13 @@ function generateDayPlan(day: string, profile: UserProfile, usedIds: Set<string>
     totalCarbs: meals.reduce((s, m) => s + m.carbs, 0),
     totalFat: meals.reduce((s, m) => s + m.fat, 0),
     skipped: false,
+    workout,
   };
 }
 
 export function generateWeeklyPlan(profile: UserProfile): WeeklyPlan {
   const usedIds = new Set<string>();
-  const days = DAYS.map(d => generateDayPlan(d, profile, usedIds));
+  const days = DAYS.map((d, i) => generateDayPlan(d, profile, usedIds, i));
   return {
     days,
     targetCalories: calcTargetCalories(profile),
@@ -362,8 +406,8 @@ export function generateWeeklyPlan(profile: UserProfile): WeeklyPlan {
 export function swapMeal(plan: WeeklyPlan, dayIndex: number, mealIndex: number, profile: UserProfile): WeeklyPlan {
   const meal = plan.days[dayIndex].meals[mealIndex];
   const type = meal.type;
-  const available = filterByPreference(allMeals[type], profile.mealPreference)
-    .filter(m => m.id !== meal.id.split("-")[0]);
+  const filtered = applyAllFilters(allMeals[type], profile);
+  const available = filtered.filter(m => m.id !== meal.id.split("-")[0]);
   if (available.length === 0) return plan;
   const newMeal = { ...pickRandom(available), id: `swap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` };
 

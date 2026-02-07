@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { useUser } from "@/context/UserContext";
 import {
   Gender, ActivityLevel, FitnessGoal, MealPreference, UserProfile,
+  DietMode, Allergy,
 } from "@/lib/types";
 import {
   ArrowRight, ArrowLeft, User, Ruler, Weight, Activity,
-  Target, UtensilsCrossed, Sparkles,
+  Target, UtensilsCrossed, Sparkles, ShieldAlert, Dumbbell,
 } from "lucide-react";
 
 const activityOptions: { value: ActivityLevel; label: string; desc: string }[] = [
@@ -32,6 +33,21 @@ const prefOptions: { value: MealPreference; label: string; emoji: string }[] = [
   { value: "non_veg", label: "Non-Vegetarian", emoji: "🍗" },
 ];
 
+const allergyOptions: { value: Allergy; label: string; emoji: string }[] = [
+  { value: "lactose", label: "Lactose Intolerance", emoji: "🥛" },
+  { value: "gluten", label: "Gluten Allergy", emoji: "🌾" },
+  { value: "nut", label: "Nut Allergy", emoji: "🥜" },
+  { value: "seafood", label: "Seafood Allergy", emoji: "🦐" },
+  { value: "egg", label: "Egg Intolerance", emoji: "🥚" },
+  { value: "other", label: "Other", emoji: "⚠️" },
+];
+
+const dietModeOptions: { value: DietMode; label: string; emoji: string; desc: string }[] = [
+  { value: "balanced", label: "Balanced Diet", emoji: "⚖️", desc: "Well-rounded macros" },
+  { value: "high_protein", label: "High Protein", emoji: "🥩", desc: "Protein-rich meals" },
+  { value: "keto", label: "Low Carb / Keto", emoji: "🥑", desc: "Healthy fats, low carbs" },
+];
+
 export default function Onboarding() {
   const navigate = useNavigate();
   const { setProfile } = useUser();
@@ -44,8 +60,17 @@ export default function Onboarding() {
   const [activity, setActivity] = useState<ActivityLevel>("moderate");
   const [goal, setGoal] = useState<FitnessGoal>("maintenance");
   const [preference, setPreference] = useState<MealPreference>("veg");
+  const [allergies, setAllergies] = useState<Allergy[]>([]);
+  const [customAllergy, setCustomAllergy] = useState("");
+  const [dietMode, setDietMode] = useState<DietMode>("balanced");
 
-  const totalSteps = 4;
+  const totalSteps = 6;
+
+  const toggleAllergy = (a: Allergy) => {
+    setAllergies(prev =>
+      prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a]
+    );
+  };
 
   const handleSubmit = () => {
     const profile: UserProfile = {
@@ -53,6 +78,9 @@ export default function Onboarding() {
       activityLevel: activity,
       fitnessGoal: goal,
       mealPreference: preference,
+      allergies,
+      customAllergy: customAllergy || undefined,
+      dietMode,
     };
     setProfile(profile);
     navigate("/meal-plan");
@@ -120,38 +148,9 @@ export default function Onboarding() {
                   </div>
                 </div>
 
-                {/* Age */}
-                <InputField
-                  icon={<User className="w-4 h-4" />}
-                  label="Age"
-                  value={age}
-                  onChange={setAge}
-                  unit="years"
-                  min={10}
-                  max={100}
-                />
-
-                {/* Height */}
-                <InputField
-                  icon={<Ruler className="w-4 h-4" />}
-                  label="Height"
-                  value={height}
-                  onChange={setHeight}
-                  unit="cm"
-                  min={100}
-                  max={250}
-                />
-
-                {/* Weight */}
-                <InputField
-                  icon={<Weight className="w-4 h-4" />}
-                  label="Weight"
-                  value={weight}
-                  onChange={setWeight}
-                  unit="kg"
-                  min={30}
-                  max={250}
-                />
+                <InputField icon={<User className="w-4 h-4" />} label="Age" value={age} onChange={setAge} unit="years" min={10} max={100} />
+                <InputField icon={<Ruler className="w-4 h-4" />} label="Height" value={height} onChange={setHeight} unit="cm" min={100} max={250} />
+                <InputField icon={<Weight className="w-4 h-4" />} label="Weight" value={weight} onChange={setWeight} unit="kg" min={30} max={250} />
               </div>
             )}
 
@@ -231,6 +230,72 @@ export default function Onboarding() {
                   >
                     <span className="text-3xl">{opt.emoji}</span>
                     <span className="font-display font-bold text-card-foreground">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {step === 4 && (
+              <div className="space-y-4">
+                <div className="text-center mb-2">
+                  <div className="w-16 h-16 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+                    <ShieldAlert className="w-8 h-8 text-destructive" />
+                  </div>
+                  <h2 className="font-display text-2xl font-black text-card-foreground">Allergies & Intolerances</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Select any that apply (optional)</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {allergyOptions.map(opt => (
+                    <button
+                      key={opt.value}
+                      onClick={() => toggleAllergy(opt.value)}
+                      className={`flex items-center gap-3 p-4 rounded-xl border transition-all text-left ${
+                        allergies.includes(opt.value)
+                          ? "bg-destructive/10 border-destructive/30 text-destructive"
+                          : "bg-muted/30 border-transparent hover:bg-muted/50"
+                      }`}
+                    >
+                      <span className="text-xl">{opt.emoji}</span>
+                      <span className="font-display font-bold text-xs text-card-foreground">{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+                {allergies.includes("other") && (
+                  <input
+                    type="text"
+                    placeholder="Describe your allergy..."
+                    value={customAllergy}
+                    onChange={e => setCustomAllergy(e.target.value)}
+                    className="w-full bg-muted/50 rounded-xl px-4 py-3 text-sm text-card-foreground placeholder:text-muted-foreground outline-none border border-border/50 focus:border-primary/50"
+                  />
+                )}
+              </div>
+            )}
+
+            {step === 5 && (
+              <div className="space-y-4">
+                <div className="text-center mb-2">
+                  <div className="w-16 h-16 rounded-2xl gradient-warm flex items-center justify-center mx-auto mb-4">
+                    <Dumbbell className="w-8 h-8 text-primary-foreground" />
+                  </div>
+                  <h2 className="font-display text-2xl font-black text-card-foreground">Diet Mode Preference</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Choose how your meals are optimized</p>
+                </div>
+                {dietModeOptions.map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setDietMode(opt.value)}
+                    className={`w-full flex items-center gap-4 p-5 rounded-xl border transition-all ${
+                      dietMode === opt.value
+                        ? "bg-primary/10 border-primary/30"
+                        : "bg-muted/30 border-transparent hover:bg-muted/50"
+                    }`}
+                  >
+                    <span className="text-3xl">{opt.emoji}</span>
+                    <div className="text-left">
+                      <span className="font-display font-bold text-card-foreground block">{opt.label}</span>
+                      <span className="text-xs text-muted-foreground">{opt.desc}</span>
+                    </div>
                   </button>
                 ))}
               </div>

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { UserProfile, WeeklyPlan, WeightEntry, DailyIntake } from "@/lib/types";
+import { UserProfile, WeeklyPlan, WeightEntry, DailyIntake, StreakData } from "@/lib/types";
 import { generateWeeklyPlan } from "@/lib/mealData";
+import { getDefaultStreakData, markDayCompleted, isTodayCompleted } from "@/lib/streakData";
 
 interface UserContextType {
   profile: UserProfile | null;
@@ -14,6 +15,11 @@ interface UserContextType {
   addDailyIntake: (intake: DailyIntake) => void;
   waterGlasses: number;
   setWaterGlasses: (n: number) => void;
+  streakData: StreakData;
+  markTodayCompleted: () => void;
+  isTodayDone: boolean;
+  cheatDayUsedThisWeek: boolean;
+  setCheatDayUsedThisWeek: (v: boolean) => void;
   resetAll: () => void;
 }
 
@@ -43,10 +49,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [weightHistory, setWeightHistory] = useState<WeightEntry[]>(stored?.weightHistory || []);
   const [dailyIntakes, setDailyIntakes] = useState<DailyIntake[]>(stored?.dailyIntakes || []);
   const [waterGlasses, setWaterGlasses] = useState<number>(stored?.waterGlasses || 0);
+  const [streakData, setStreakData] = useState<StreakData>(stored?.streakData || getDefaultStreakData());
+  const [cheatDayUsedThisWeek, setCheatDayUsedThisWeek] = useState<boolean>(stored?.cheatDayUsedThisWeek || false);
 
   useEffect(() => {
-    saveToStorage({ profile, weeklyPlan, weightHistory, dailyIntakes, waterGlasses });
-  }, [profile, weeklyPlan, weightHistory, dailyIntakes, waterGlasses]);
+    saveToStorage({ profile, weeklyPlan, weightHistory, dailyIntakes, waterGlasses, streakData, cheatDayUsedThisWeek });
+  }, [profile, weeklyPlan, weightHistory, dailyIntakes, waterGlasses, streakData, cheatDayUsedThisWeek]);
 
   const setProfile = (p: UserProfile) => {
     setProfileState(p);
@@ -68,12 +76,20 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const addDailyIntake = (intake: DailyIntake) =>
     setDailyIntakes(prev => [...prev, intake]);
 
+  const markTodayCompleted = () => {
+    setStreakData(prev => markDayCompleted(prev));
+  };
+
+  const isTodayDone = isTodayCompleted(streakData);
+
   const resetAll = () => {
     setProfileState(null);
     setWeeklyPlanState(null);
     setWeightHistory([]);
     setDailyIntakes([]);
     setWaterGlasses(0);
+    setStreakData(getDefaultStreakData());
+    setCheatDayUsedThisWeek(false);
     localStorage.removeItem(STORAGE_KEY);
   };
 
@@ -85,6 +101,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
       weightHistory, addWeightEntry,
       dailyIntakes, addDailyIntake,
       waterGlasses, setWaterGlasses,
+      streakData, markTodayCompleted, isTodayDone,
+      cheatDayUsedThisWeek, setCheatDayUsedThisWeek,
       resetAll,
     }}>
       {children}
