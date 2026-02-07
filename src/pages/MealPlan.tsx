@@ -5,13 +5,15 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import MealCard from "@/components/MealCard";
 import MacroBar from "@/components/MacroBar";
+import WorkoutCard from "@/components/WorkoutCard";
+import CheatSnackCard from "@/components/CheatSnackCard";
 import { swapMeal, DAYS } from "@/lib/mealData";
 import {
-  RefreshCw, Calendar, Flame, Zap, SkipForward, RotateCcw
+  RefreshCw, Calendar, Flame, Zap, SkipForward, RotateCcw, Dumbbell, Cookie
 } from "lucide-react";
 
 export default function MealPlan() {
-  const { profile, weeklyPlan, setWeeklyPlan, regeneratePlan } = useUser();
+  const { profile, weeklyPlan, setWeeklyPlan, regeneratePlan, cheatDayUsedThisWeek, setCheatDayUsedThisWeek } = useUser();
   const navigate = useNavigate();
   const [selectedDay, setSelectedDay] = useState(0);
 
@@ -41,6 +43,14 @@ export default function MealPlan() {
     setWeeklyPlan({ ...weeklyPlan, days: newDays });
   };
 
+  const handleAddCheatSnack = () => {
+    if (cheatDayUsedThisWeek) return;
+    const newDays = [...weeklyPlan.days];
+    newDays[selectedDay] = { ...newDays[selectedDay], cheatSnack: true };
+    setWeeklyPlan({ ...weeklyPlan, days: newDays });
+    setCheatDayUsedThisWeek(true);
+  };
+
   return (
     <div className="container px-4 py-6">
       {/* Header */}
@@ -49,6 +59,11 @@ export default function MealPlan() {
           <h1 className="font-display text-2xl font-black text-foreground">Your Meal Plan</h1>
           <p className="text-sm text-muted-foreground">
             Target: <span className="font-bold text-primary">{weeklyPlan.targetCalories} cal/day</span>
+            {profile.dietMode !== "balanced" && (
+              <span className="ml-2 text-xs bg-accent/10 text-accent px-2 py-0.5 rounded-full font-medium">
+                {profile.dietMode === "high_protein" ? "🥩 High Protein" : "🥑 Keto"}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex gap-2">
@@ -136,12 +151,42 @@ export default function MealPlan() {
             </div>
           </motion.div>
 
+          {/* Workout suggestion */}
+          {day.workout && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="mb-6"
+            >
+              <h3 className="font-display font-bold text-card-foreground mb-3 flex items-center gap-2">
+                <Dumbbell className="w-4 h-4 text-primary" />
+                Today's Workout
+              </h3>
+              <WorkoutCard workout={day.workout} />
+            </motion.div>
+          )}
+
           {/* Meal cards */}
           <div className="space-y-4">
             {day.meals.map((meal, i) => (
               <MealCard key={meal.id} meal={meal} index={i} onSwap={() => handleSwap(i)} />
             ))}
           </div>
+
+          {/* Cheat Snack section */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mt-6"
+          >
+            <CheatSnackCard
+              isCheatDay={day.cheatSnack || false}
+              cheatUsedThisWeek={cheatDayUsedThisWeek}
+              onAddCheatSnack={handleAddCheatSnack}
+            />
+          </motion.div>
         </>
       )}
     </div>

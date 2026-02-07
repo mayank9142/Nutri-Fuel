@@ -4,6 +4,8 @@ import { useUser } from "@/context/UserContext";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import MacroBar from "@/components/MacroBar";
+import StreakTracker from "@/components/StreakTracker";
+import MacroCharts from "@/components/MacroCharts";
 import { calcTargetCalories } from "@/lib/mealData";
 import {
   BarChart3, Droplets, Plus, Minus, Scale, TrendingUp,
@@ -67,6 +69,9 @@ export default function Dashboard() {
         <StatCard icon={TrendingUp} label="Avg/week" value={`${weekAvgCal}`} sub="cal" color="bg-info/10 text-info" />
       </div>
 
+      {/* Streak Tracker */}
+      <StreakTracker />
+
       {/* Today's macros */}
       {todayPlan && !todayPlan.skipped && (
         <motion.div
@@ -87,6 +92,9 @@ export default function Dashboard() {
         </motion.div>
       )}
 
+      {/* Macro Charts */}
+      <MacroCharts />
+
       {/* Water tracker */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -104,9 +112,7 @@ export default function Dashboard() {
               <div
                 key={i}
                 className={`w-6 h-10 rounded-lg transition-all duration-300 ${
-                  i < waterGlasses
-                    ? "bg-info"
-                    : "bg-muted"
+                  i < waterGlasses ? "bg-info" : "bg-muted"
                 }`}
               />
             ))}
@@ -143,7 +149,6 @@ export default function Dashboard() {
           <Scale className="w-4 h-4 text-primary" />
           Weight Tracking
         </h2>
-
         <div className="flex gap-2 mb-4">
           <input
             type="number"
@@ -156,7 +161,6 @@ export default function Dashboard() {
             <Plus className="w-4 h-4" />
           </Button>
         </div>
-
         {weightHistory.length > 0 ? (
           <div className="space-y-2">
             {weightHistory.slice(-5).reverse().map((entry, i) => (

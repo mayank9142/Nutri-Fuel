@@ -10,6 +10,7 @@ import Onboarding from "./pages/Onboarding";
 import MealPlan from "./pages/MealPlan";
 import GroceryList from "./pages/GroceryList";
 import Dashboard from "./pages/Dashboard";
+import AICoach from "./pages/AICoach";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -28,6 +29,7 @@ const App = () => (
               <Route path="/meal-plan" element={<MealPlan />} />
               <Route path="/grocery-list" element={<GroceryList />} />
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/ai-coach" element={<AICoach />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Layout>
