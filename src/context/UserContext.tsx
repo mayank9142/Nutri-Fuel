@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { useAuth } from "@clerk/clerk-react";
 import { UserProfile, WeeklyPlan, WeightEntry, DailyIntake, StreakData } from "@/lib/types";
 import { generateWeeklyPlan } from "@/lib/mealData";
 import { getDefaultStreakData, markDayCompleted, isTodayCompleted } from "@/lib/streakData";
@@ -42,6 +43,7 @@ function saveToStorage(data: any) {
 }
 
 export function UserProvider({ children }: { children: ReactNode }) {
+  const { userId, isLoaded } = useAuth();
   const stored = loadFromStorage();
 
   const [profile, setProfileState] = useState<UserProfile | null>(stored?.profile || null);
@@ -55,6 +57,19 @@ export function UserProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     saveToStorage({ profile, weeklyPlan, weightHistory, dailyIntakes, waterGlasses, streakData, cheatDayUsedThisWeek });
   }, [profile, weeklyPlan, weightHistory, dailyIntakes, waterGlasses, streakData, cheatDayUsedThisWeek]);
+
+  useEffect(() => {
+    if (isLoaded && !userId) {
+      setProfileState(null);
+      setWeeklyPlanState(null);
+      setWeightHistory([]);
+      setDailyIntakes([]);
+      setWaterGlasses(0);
+      setStreakData(getDefaultStreakData());
+      setCheatDayUsedThisWeek(false);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }, [isLoaded, userId]);
 
   const setProfile = (p: UserProfile) => {
     setProfileState(p);
@@ -92,6 +107,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
     setCheatDayUsedThisWeek(false);
     localStorage.removeItem(STORAGE_KEY);
   };
+
+
 
   return (
     <UserContext.Provider value={{

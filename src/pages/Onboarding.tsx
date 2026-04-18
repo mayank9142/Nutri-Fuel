@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -50,8 +50,13 @@ const dietModeOptions: { value: DietMode; label: string; emoji: string; desc: st
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const { setProfile } = useUser();
+  const { setProfile, resetAll } = useUser();
   const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    resetAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [age, setAge] = useState(25);
   const [height, setHeight] = useState(170);

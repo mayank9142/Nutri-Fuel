@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { SignInButton, SignedIn, SignedOut } from "@clerk/clerk-react";
 import { Button } from "@/components/ui/button";
+import { useUser } from "@/context/UserContext";
 import FeatureCard from "@/components/FeatureCard";
 import {
   Sparkles, UtensilsCrossed, ShoppingCart, BarChart3,
@@ -24,12 +26,15 @@ const steps = [
 ];
 
 export default function Index() {
+  const { profile } = useUser();
+  const navigate = useNavigate();
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent" />
-        <div className="container px-4 pt-12 pb-16 md:pt-20 md:pb-24">
+        <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent pointer-events-none" />
+        <div className="container relative z-10 px-4 pt-12 pb-16 md:pt-20 md:pb-24">
           <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
             <motion.div
               initial={{ opacity: 0, x: -30 }}
@@ -49,16 +54,25 @@ export default function Index() {
                 auto-generated grocery lists, and progress tracking — all in one place.
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link to="/onboarding">
-                  <Button variant="hero" size="lg" className="rounded-full px-8">
-                    Get Started Free
+                <SignedIn>
+                  <Button variant="hero" size="lg" className="rounded-full px-8" onClick={() => navigate("/dashboard")}>
+                    Continue to Dashboard
                     <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
-                </Link>
-                <Button variant="outline" size="lg" className="rounded-full px-8">
-                  <Heart className="w-4 h-4 mr-1" />
-                  Learn More
-                </Button>
+                </SignedIn>
+                <SignedOut>
+                  <Link to="/onboarding">
+                    <Button variant="hero" size="lg" className="rounded-full px-8">
+                      Get Started Free
+                      <ArrowRight className="w-4 h-4 ml-1" />
+                    </Button>
+                  </Link>
+                  <SignInButton mode="modal" forceRedirectUrl="/dashboard">
+                    <Button variant="outline" size="lg" className="rounded-full px-8">
+                      Log In
+                    </Button>
+                  </SignInButton>
+                </SignedOut>
               </div>
               <div className="flex items-center gap-6 mt-8 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1"><Leaf className="w-4 h-4 text-primary" /> Veg & Non-Veg</span>
@@ -82,19 +96,41 @@ export default function Index() {
                 <div className="absolute inset-0 bg-gradient-to-t from-foreground/20 to-transparent" />
               </div>
               {/* Floating cards */}
-              <motion.div
-                animate={{ y: [0, -8, 0] }}
-                transition={{ repeat: Infinity, duration: 3 }}
-                className="absolute -bottom-4 -left-4 bg-card rounded-2xl shadow-card p-3 border border-border/50"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">🔥</span>
-                  <div>
-                    <p className="text-xs font-bold text-card-foreground">1,850 cal</p>
-                    <p className="text-[10px] text-muted-foreground">Daily target</p>
+              {profile ? (
+                 <motion.div
+                  animate={{ y: [0, -8, 0] }}
+                  transition={{ repeat: Infinity, duration: 3 }}
+                  className="absolute -bottom-4 -left-4"
+                >
+                  <Link to="/dashboard" className="block bg-card rounded-2xl shadow-card p-3 border border-border/50 flex flex-col gap-1 hover:border-primary/50 transition-colors cursor-pointer group">
+                    <div className="flex items-center justify-between gap-4">
+                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider group-hover:text-primary transition-colors">Active Profile</p>
+                      <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-2xl">🎯</span>
+                      <div>
+                        <p className="text-xs font-bold text-card-foreground capitalize">{profile.fitnessGoal.replace('_', ' ')}</p>
+                        <p className="text-[10px] text-muted-foreground">{profile.mealPreference.toUpperCase()}</p>
+                      </div>
+                    </div>
+                  </Link>
+                </motion.div>
+              ) : (
+                <motion.div
+                  animate={{ y: [0, -8, 0] }}
+                  transition={{ repeat: Infinity, duration: 3 }}
+                  className="absolute -bottom-4 -left-4 bg-card rounded-2xl shadow-card p-3 border border-border/50"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">🔥</span>
+                    <div>
+                      <p className="text-xs font-bold text-card-foreground">1,850 cal</p>
+                      <p className="text-[10px] text-muted-foreground">Daily target</p>
+                    </div>
                   </div>
-                </div>
-              </motion.div>
+                </motion.div>
+              )}
               <motion.div
                 animate={{ y: [0, -6, 0] }}
                 transition={{ repeat: Infinity, duration: 3, delay: 1.5 }}
@@ -114,7 +150,7 @@ export default function Index() {
       </section>
 
       {/* How it works */}
-      <section className="py-16 md:py-20 bg-muted/30">
+      <section id="how-it-works" className="py-16 md:py-20 bg-muted/30">
         <div className="container px-4">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -183,15 +219,26 @@ export default function Index() {
             <h2 className="font-display text-3xl md:text-4xl font-black text-primary-foreground mb-4">
               Start Your Health Journey Today
             </h2>
-            <p className="text-primary-foreground/80 mb-8 max-w-lg mx-auto">
-              No sign-up needed. Get your personalized meal plan in under a minute.
-            </p>
-            <Link to="/onboarding">
-              <Button size="lg" className="rounded-full px-10 bg-card text-primary hover:bg-card/90 font-display font-bold text-base shadow-card">
-                Create My Plan
+            <SignedIn>
+              <p className="text-primary-foreground/80 mb-8 max-w-lg mx-auto">
+                You are logged in! Head to the dashboard to track your journey.
+              </p>
+              <Button size="lg" className="rounded-full px-10 bg-card text-primary hover:bg-card/90 font-display font-bold text-base shadow-card" onClick={() => navigate("/dashboard")}>
+                View My Dashboard
                 <ArrowRight className="w-4 h-4 ml-1" />
               </Button>
-            </Link>
+            </SignedIn>
+            <SignedOut>
+              <p className="text-primary-foreground/80 mb-8 max-w-lg mx-auto">
+                Sign in to secure your personalized meal plan and dashboard.
+              </p>
+              <SignInButton mode="modal" forceRedirectUrl="/dashboard">
+                <Button size="lg" className="rounded-full px-10 bg-card text-primary hover:bg-card/90 font-display font-bold text-base shadow-card">
+                  Log In To Start
+                  <ArrowRight className="w-4 h-4 ml-1" />
+                </Button>
+              </SignInButton>
+            </SignedOut>
           </motion.div>
         </div>
       </section>

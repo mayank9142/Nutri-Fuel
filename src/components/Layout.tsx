@@ -1,7 +1,10 @@
-import { useLocation, Link } from "react-router-dom";
+import { useLocation, Link, useNavigate } from "react-router-dom";
+import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/clerk-react";
 import { motion } from "framer-motion";
-import { Home, UtensilsCrossed, ShoppingCart, BarChart3, Bot } from "lucide-react";
+import { Home, UtensilsCrossed, ShoppingCart, BarChart3, Bot, LogOut } from "lucide-react";
 import { ReactNode } from "react";
+import { useUser } from "@/context/UserContext";
+import { Button } from "@/components/ui/button";
 
 const navItems = [
   { path: "/meal-plan", label: "Meals", icon: UtensilsCrossed },
@@ -12,6 +15,13 @@ const navItems = [
 
 export default function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { profile, resetAll } = useUser();
+
+  const handleLogout = () => {
+    resetAll();
+    navigate("/");
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -43,6 +53,19 @@ export default function Layout({ children }: { children: ReactNode }) {
                 </Link>
               );
             })}
+            
+            <div className="ml-4 pl-4 border-l border-border/50 flex items-center">
+              <SignedOut>
+                <SignInButton mode="modal">
+                  <Button variant="outline" size="sm" className="rounded-full">
+                    Log In
+                  </Button>
+                </SignInButton>
+              </SignedOut>
+              <SignedIn>
+                <UserButton />
+              </SignedIn>
+            </div>
           </nav>
         </div>
       </header>

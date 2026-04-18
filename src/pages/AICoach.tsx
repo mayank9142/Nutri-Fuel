@@ -3,7 +3,8 @@ import { motion } from "framer-motion";
 import { useUser } from "@/context/UserContext";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Bot, Send, Sparkles, MessageCircle, ChevronDown } from "lucide-react";
+import { Bot, Send, Sparkles, MessageCircle, ChevronDown, Loader2 } from "lucide-react";
+import { generateCoachResponse, ChatMessage } from "@/lib/gemini";
 
 interface Message {
   role: "user" | "assistant";
@@ -19,59 +20,8 @@ const QUICK_QUESTIONS = [
   "Best pre-workout food?",
 ];
 
-function getCoachResponse(question: string, profile: any): string {
-  const q = question.toLowerCase();
-
-  if (q.includes("protein")) {
-    const tips = profile?.mealPreference === "veg"
-      ? "Great question! As a vegetarian, focus on paneer, lentils, chickpeas, Greek yogurt, quinoa, tofu, and soy products. Aim for 1.6-2.2g per kg of bodyweight if building muscle."
-      : "Excellent question! Include chicken breast, eggs, fish, Greek yogurt, and legumes in each meal. Aim for 1.6-2.2g per kg of bodyweight for muscle building.";
-    return tips;
-  }
-
-  if (q.includes("snack") && q.includes("fat")) {
-    return "For fat loss snacking, try: boiled eggs, cucumber with hummus, a handful of almonds (15-20), Greek yogurt with berries, or apple slices with peanut butter. Keep snacks under 200 calories and protein-rich!";
-  }
-
-  if (q.includes("water")) {
-    const weight = profile?.weight || 70;
-    const glasses = Math.round(weight * 0.033 * 4); // ~250ml glasses
-    return `Based on your weight (${weight}kg), aim for about ${glasses} glasses (250ml each) of water daily. Increase by 2-3 glasses on workout days. Staying hydrated boosts metabolism by up to 30%!`;
-  }
-
-  if (q.includes("skip") && q.includes("meal")) {
-    return "Skipping meals can slow your metabolism and lead to overeating later. If you're trying to lose weight, it's better to eat smaller, balanced meals throughout the day. If you skip occasionally, make sure your next meal is nutrient-dense, not a binge!";
-  }
-
-  if (q.includes("sugar") || q.includes("craving")) {
-    return "To fight sugar cravings: 1) Eat protein with every meal, 2) Stay hydrated — thirst mimics hunger, 3) Try dark chocolate (70%+) instead of candy, 4) Get enough sleep — tiredness increases cravings, 5) Have fruit when you crave sweets. It works!";
-  }
-
-  if (q.includes("pre-workout") || q.includes("before workout")) {
-    return "Eat 30-60 mins before working out: a banana with peanut butter, oats with berries, or toast with egg. Keep it light — carbs for energy + a little protein. Avoid heavy, fatty foods that slow digestion!";
-  }
-
-  if (q.includes("cheat") || q.includes("treat")) {
-    return "Cheat meals are fine once a week! The key is not turning a cheat meal into a cheat day. Choose healthier versions of your cravings — dark chocolate over milk, baked over fried. Our app's Cheat Snack feature gives you smart alternatives!";
-  }
-
-  if (q.includes("keto")) {
-    return "On keto, aim for 70% fats, 25% protein, 5% carbs. Focus on avocado, nuts, olive oil, fatty fish, eggs, and non-starchy vegetables. Avoid bread, rice, pasta, and sugary fruits. Keto flu is normal in the first week — stay hydrated!";
-  }
-
-  if (q.includes("weight") && (q.includes("lose") || q.includes("loss"))) {
-    return "For sustainable weight loss: 1) Stay in a 400-500 calorie deficit, 2) Prioritize protein to prevent muscle loss, 3) Sleep 7-8 hours, 4) Drink plenty of water, 5) Move more — even walking counts! Consistency beats perfection.";
-  }
-
-  if (q.includes("muscle") || q.includes("gain")) {
-    return "For muscle building: 1) Eat in a 200-300 calorie surplus, 2) Get 1.6-2.2g protein per kg bodyweight, 3) Lift progressively heavier weights, 4) Sleep 7-9 hours for recovery, 5) Don't skip carbs — they fuel your workouts!";
-  }
-
-  return `Great question! Here's my advice: Stay consistent with your ${profile?.fitnessGoal?.replace("_", " ") || "fitness"} goal. Focus on whole foods, adequate protein, and staying hydrated. Small daily improvements lead to big results. Track your meals with NutriPlan and trust the process! 💪`;
-}
-
 export default function AICoach() {
-  const { profile } = useUser();
+  const { profile, weeklyPlan } = useUser();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -83,6 +33,7 @@ export default function AICoach() {
   ]);
   const [input, setInput] = useState("");
   const [showQuickQuestions, setShowQuickQuestions] = useState(true);
+  const [isTyping, setIsTyping] = useState(false);
 
   if (!profile) {
     return (
@@ -97,17 +48,101 @@ export default function AICoach() {
     );
   }
 
-  const handleSend = (text?: string) => {
-    const message = text || input.trim();
-    if (!message) return;
+  const handleSend = async (text?: string) => {
+    const messageText = text || input.trim();
+    if (!messageText || isTyping) return;
 
-    const userMsg: Message = { role: "user", content: message };
-    const response = getCoachResponse(message, profile);
-    const assistantMsg: Message = { role: "assistant", content: response };
-
-    setMessages(prev => [...prev, userMsg, assistantMsg]);
+    const userMsg: Message = { role: "user", content: messageText };
+    setMessages(prev => [...prev, userMsg]);
     setInput("");
     setShowQuickQuestions(false);
+    setIsTyping(true);
+
+    try {
+      // Map existing messages to Gemini format
+      const chatHistory: ChatMessage[] = messages.map(m => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }]
+      }));
+
+      const botReply = await generateCoachResponse(chatHistory, messageText, profile, weeklyPlan);
+      const assistantMsg: Message = { role: "assistant", content: botReply };
+      setMessages(prev => [...prev, assistantMsg]);
+    } catch (error) {
+      console.error(error);
+      setMessages(prev => [...prev, { role: "assistant", content: "Oops, something went wrong connecting to the AI. Please try again later. 🤖" }]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  const formatMessage = (content: string) => {
+    // Advanced markdown-like formatting
+    return content.split('\n').map((line, i) => {
+      let isBullet = false;
+      let isNumbered = false;
+      let isHeading1 = false;
+      let isHeading2 = false;
+      let isHeading3 = false;
+      
+      let textContent = line;
+
+      // Check block-level formatting
+      if (textContent.startsWith('- ') || textContent.startsWith('* ')) {
+        isBullet = true;
+        textContent = textContent.substring(2);
+      } else if (/^\d+\.\s/.test(textContent)) {
+        isNumbered = true;
+        textContent = textContent.replace(/^\d+\.\s/, '');
+      } else if (textContent.startsWith('### ')) {
+        isHeading3 = true;
+        textContent = textContent.substring(4);
+      } else if (textContent.startsWith('## ')) {
+        isHeading2 = true;
+        textContent = textContent.substring(3);
+      } else if (textContent.startsWith('# ')) {
+        isHeading1 = true;
+        textContent = textContent.substring(2);
+      }
+
+      // Handle inline formatting
+      let formattedText = textContent;
+      // Handle bold
+      formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      // Handle italic
+      formattedText = formattedText.replace(/\*(.*?)\*/g, '<em>$1</em>');
+      // Handle code
+      formattedText = formattedText.replace(/`(.*?)`/g, '<code class="bg-muted text-card-foreground px-1 py-0.5 rounded text-sm">$1</code>');
+
+      // Return appropriate JSX
+      if (isBullet) {
+        return (
+          <li key={i} className="ml-4 list-disc mt-1 marker:text-primary">
+            <span dangerouslySetInnerHTML={{ __html: formattedText }} />
+          </li>
+        );
+      }
+      if (isNumbered) {
+        return (
+          <li key={i} className="ml-4 list-decimal mt-1 marker:text-primary">
+            <span dangerouslySetInnerHTML={{ __html: formattedText }} />
+          </li>
+        );
+      }
+      if (isHeading1) {
+        return <h1 key={i} className="text-2xl font-bold mt-5 mb-2" dangerouslySetInnerHTML={{ __html: formattedText }} />;
+      }
+      if (isHeading2) {
+        return <h2 key={i} className="text-xl font-bold mt-4 mb-2" dangerouslySetInnerHTML={{ __html: formattedText }} />;
+      }
+      if (isHeading3) {
+        return <h3 key={i} className="text-lg font-bold mt-3 mb-2" dangerouslySetInnerHTML={{ __html: formattedText }} />;
+      }
+
+      return (
+        <p key={i} className={line === '' ? 'h-3' : 'mt-1.5'} dangerouslySetInnerHTML={{ __html: formattedText }} />
+      );
+    });
   };
 
   return (
@@ -164,10 +199,22 @@ export default function AICoach() {
                   <span className="text-xs font-bold text-primary">AI Coach</span>
                 </div>
               )}
-              {msg.content}
+              {msg.role === "assistant" ? formatMessage(msg.content) : msg.content}
             </div>
           </motion.div>
         ))}
+        {isTyping && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex justify-start"
+          >
+            <div className="bg-muted/50 text-card-foreground border border-border/50 rounded-2xl rounded-bl-md px-4 py-3 text-sm leading-relaxed flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span className="text-muted-foreground">AI Coach is thinking...</span>
+            </div>
+          </motion.div>
+        )}
       </div>
 
       {/* Quick questions */}
@@ -211,7 +258,7 @@ export default function AICoach() {
         <Button
           variant="hero"
           onClick={() => handleSend()}
-          disabled={!input.trim()}
+          disabled={!input.trim() || isTyping}
           className="rounded-xl px-4"
         >
           <Send className="w-4 h-4" />
